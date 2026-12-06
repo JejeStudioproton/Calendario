@@ -620,6 +620,27 @@ async function askAI(prompt,signal){
   if(out===null)throw {code:'invalid_json'};
   return out;
 }
+function balanceSteps(steps,t0,last,booked){
+  var used={};Object.keys(booked).forEach(function(k){used[k]=booked[k];});
+  steps.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
+  var moved=0,over=false;
+  function room(d,m){return (used[d]||0)+m<=capFor(d);}
+  steps.forEach(function(st){
+    var d=st.date;
+    if(!room(d,st.minutes)){
+      var found=null;
+      for(var k=1;k<=60&&!found;k++){
+        var e=addDays(st.date,-k),l=addDays(st.date,k);
+        if(e>=t0&&room(e,st.minutes))found=e;
+        else if(l<=last&&room(l,st.minutes))found=l;
+      }
+      if(found){d=found;moved++;}else over=true;
+    }
+    st.date=d;used[d]=(used[d]||0)+st.minutes;
+  });
+  steps.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
+  return {steps:steps,moved:moved,over:over,used:used};
+}
 async function planItems(targets){
   if(S.ai.busy)return;
   var t0=todayStr();
@@ -632,19 +653,27 @@ async function planItems(targets){
     if(ids[i.id]||i.done)return;
     (i.steps||[]).forEach(function(s){if(!s.done&&s.date>=t0)booked[s.date]=(booked[s.date]||0)+s.minutes;});
   });
+  var maxLast=t0;targets.forEach(function(i){var l=lastDay(i);if(l>maxLast)maxLast=l;});
+  var libre={};
+  for(var di=0;di<75;di++){var dd=addDays(t0,di);if(dd>maxLast)break;libre[dd]=Math.max(0,capFor(dd)-(booked[dd]||0));}
   var payload=targets.map(function(i){
     var kept=(i.steps||[]).filter(function(s){return s.done;});
     return {id:i.id,tipo:i.type,titulo:i.title,fecha:i.due,ultimo_dia_de_trabajo:lastDay(i),dificultad:LEVELS[i.level||2].toLowerCase(),detalles:(i.notes||'').slice(0,600),ya_hecho_minutos:kept.reduce(function(a,s){return a+s.minutes;},0)};
   });
   var prompt='Eres un planificador de estudio y trabajo para una persona que organiza su agenda. Hoy es '+t0+' ('+DOWFULL[parseD(t0).getDay()]+').\n\n'
     +'Tiempo que puede dedicar por día: '+S.prefs.wd+' h de lunes a viernes y '+S.prefs.we+' h en sábado y domingo.\n'
-    +'Minutos ya ocupados por otros planes, por fecha: '+JSON.stringify(booked)+'\n\n'
+    +'Minutos LIBRES que quedan en cada fecha (ya descontado lo ocupado por otros planes): '+JSON.stringify(libre)+'\n\n'
     +'Elementos a planificar (JSON):\n'+JSON.stringify(payload)+'\n\n'
     +'Para cada elemento:\n'
     +'1. Estima el tiempo total realista, en minutos, que falta por dedicarle (tarea: lo que cuesta hacerla; examen: la preparación completa según el temario y la dificultad; proyecto: el trabajo total). Resta lo que ya está hecho.\n'
     +'2. Divídelo en entre 2 y 10 pasos concretos, cada uno con una duración de 15 a 180 minutos y una fecha YYYY-MM-DD entre hoy y "ultimo_dia_de_trabajo" (ambos incluidos).\n\n'
     +'Reglas:\n'
-    +'- No superes el tiempo disponible de ningún día: cuenta lo ya ocupado, los pasos de los demás elementos de esta petición y los del propio elemento.\n'
+    +'- No superes los minutos libres de ningún día: suma los pasos de todos los elementos de esta petición que caigan en la misma fecha.\n'
+    +'- Los pasos deben ser concretos y ordenados lógicamente (empezar por lo básico, terminar con práctica y revisión), usando los detalles que dio la persona (temas, páginas, entregables) en los títulos.\n'
+    +'- Cuanto más difícil sea el elemento, más tiempo total y más días de margen; si es fácil y corto, 1 o 2 pasos bastan.\n'
+    +'- Un examen no lleva pasos el propio día del examen. Reparte el repaso en varios días (repaso espaciado) en lugar de una sola sesión larga.\n'
+    +'- Evita sesiones de más de 120 minutos seguidos salvo que sea imprescindible.\n'
+    +'- En "resumen" explica en una frase por qué estimas ese tiempo total.\n'
     +'- Reparte la carga de forma pareja y deja margen antes de la fecha límite en vez de dejarlo todo para el final.\n'
     +'- Exámenes: alterna teoría y práctica, incluye un simulacro unos días antes y deja un repaso ligero el último día de trabajo.\n'
     +'- Proyectos: incluye hitos intermedios (planteamiento, primera versión, revisión, entrega).\n'
@@ -672,6 +701,9 @@ async function planItems(targets){
         steps.push({id:newId(),title:String(p.titulo||'').trim().slice(0,120)||'Paso',minutes:m,date:d,done:false});
       });
       if(!steps.length){warns.push('La IA no dio pasos válidos para «'+t.title+'».');continue;}
+      var bal=balanceSteps(steps,t0,last,booked);steps=bal.steps;booked=bal.used;
+      if(bal.moved)warns.push('«'+t.title+'»: moví '+bal.moved+(bal.moved===1?' paso':' pasos')+' a días con hueco para no pasarte de tu tiempo.');
+      if(bal.over)warns.push('«'+t.title+'»: no cabe todo en tu tiempo disponible; algún día queda cargado.');
       var base=clone(S.items.find(function(x){return x.id===t.id;})||t);
       var kept=(base.steps||[]).filter(function(s){return s.done;});
       var all=kept.concat(steps).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});
