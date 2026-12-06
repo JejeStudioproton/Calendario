@@ -20,13 +20,17 @@ module.exports = async function handler(req, res) {
       })
     });
     if (r.status === 429) { res.status(429).json({ code: 'rate_limited' }); return; }
-    if (!r.ok) { res.status(502).json({ code: 'upstream', status: r.status }); return; }
+    if (!r.ok) {
+      let detail = '';
+      try { const j = await r.json(); detail = (j && j.error && j.error.message) || ''; } catch (e) {}
+      res.status(502).json({ code: 'upstream', status: r.status, detail }); return;
+    }
     const d = await r.json();
     const parts = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
     const text = parts ? parts.map(p => p.text || '').join('') : '';
     if (!text) { res.status(502).json({ code: 'empty_completion' }); return; }
     res.status(200).json({ text });
   } catch (e) {
-    res.status(502).json({ code: 'upstream' });
+    res.status(502).json({ code: 'upstream', detail: String(e && e.message || e) });
   }
 };
