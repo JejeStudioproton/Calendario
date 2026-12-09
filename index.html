@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cadencia</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..650&display=swap">
+<link rel="stylesheet" href="https://googleapis.com">
 <style>html{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style>
 <style>
 /* Diseño: herramienta de trabajo sobria. Una sola familia tipográfica, superficies planas con líneas finas y un único color de acento (solo para hoy, selección y foco). Los tres tipos se distinguen con un punto de color; nada más lleva color. */
@@ -313,13 +313,11 @@ fieldset.fs legend{font-size:13px;font-weight:500;padding:0;margin-bottom:5px}
     </div>
   </form>
 </div>
-
 <script>
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
 
-/* ---------- Datos fijos ---------- */
 var MONTHS=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 var DOWFULL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 var TYPES={tarea:{label:'Tarea',plural:'Tareas'},examen:{label:'Examen',plural:'Exámenes'},proyecto:{label:'Proyecto',plural:'Proyectos'}};
@@ -339,7 +337,6 @@ var IC={
 };
 function svg(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>';}
 
-/* ---------- Utilidades ---------- */
 function pad(n){return String(n).padStart(2,'0');}
 function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function parseD(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');if(!m)return null;var d=new Date(+m[1],+m[2]-1,+m[3]);return ymd(d)===s?d:null;}
@@ -358,7 +355,6 @@ function num(v,def){var n=Number(v);return isFinite(n)?Math.min(16,Math.max(0,n)
 function byDue(a,b){return a.due<b.due?-1:a.due>b.due?1:a.title.localeCompare(b.title,'es');}
 function byDate(a,b){return a.date<b.date?-1:a.date>b.date?1:0;}
 
-/* ---------- Estado ---------- */
 var S={items:[],prefs:{wd:3,we:4},view:null,sel:null,filter:'todo',expanded:{},confirmDel:null,canAI:false,mode:'loading',loaded:false,notice:'',
   ai:{busy:false,text:'',ctl:null,error:'',info:[]}};
 var lastFocus=null,editing=null,prefTimer=null;
@@ -381,7 +377,6 @@ function dayMap(){
   return m;
 }
 
-/* ---------- Guardado (en este navegador) ---------- */
 var LS_KEY='cadencia.v1';
 function persist(){
   try{localStorage.setItem(LS_KEY,JSON.stringify({items:S.items,prefs:S.prefs}));}
@@ -398,7 +393,6 @@ function deleteItem(id){
 }
 function savePrefs(){persist();}
 
-/* ---------- Dibujo ---------- */
 function renderAll(){
   var a=document.activeElement,k=a&&a.dataset?a.dataset.k:null;
   renderStatus();renderCal();renderDay();renderList();syncTop();renderSubjects();
@@ -532,7 +526,6 @@ function renderList(){
   $('list').innerHTML=h;
 }
 
-/* ---------- Acciones ---------- */
 function findItem(id){return S.items.find(function(x){return x.id===id;});}
 function act(a,el){
   var id=el.dataset.id;
@@ -557,7 +550,6 @@ function act(a,el){
     case 'done':var d1=findItem(id);if(d1){var c1=clone(d1);c1.done=el.checked;putItem(c1);}break;
     case 'step':var d2=findItem(id);if(d2){var c2=clone(d2);(c2.steps||[]).forEach(function(s){if(s.id===el.dataset.sid)s.done=el.checked;});putItem(c2);}break;
     case 'clearex':
-      var ex=S.items.filter(function(i){return i.example;});
       S.items=S.items.filter(function(i){return !i.example;});persist();renderAll();
       break;
   }
@@ -641,18 +633,15 @@ function onPrefInput(){
 }
 $('p-wd').addEventListener('input',onPrefInput);
 $('p-we').addEventListener('input',onPrefInput);
-
-/* ---------- Planificación ----------
-   La IA decide QUÉ hay que hacer y CUÁNTO lleva cada paso.
-   El calendario (esta app) decide EN QUÉ DÍA, respetando tus horas libres. */
+  /* ---------- Planificación ---------- */
 function aiErr(e){
   var c=e&&e.code;
   if(c==='no_key')return 'La IA aún no está configurada: falta la clave en Vercel (variable GEMINI_API_KEY).';
-  if(c==='rate_limited')return 'Se alcanzó el límite gratuito de la IA. Espera un minuto (o hasta mañana si es el límite diario) y vuelve a intentarlo.';
-  if(c==='invalid_json')return 'La IA no devolvió un plan que se pueda leer. Pulsa de nuevo; si falla otra vez, añade más detalles al elemento.';
-  if(c==='too_large')return 'Hay demasiado texto para planificar de una vez. Acorta los detalles.';
-  if(c==='offline')return 'No hay conexión con el servidor de la IA. Revisa tu internet.';
-  return 'Algo falló al hablar con la IA ('+(c||'?')+(e&&e.status?' '+e.status:'')+(e&&e.detail?': '+String(e.detail).slice(0,200):'')+'). Vuelve a intentarlo.';
+  if(c==='rate_limited')return 'Se alcanzó el límite gratuito de la IA. Espera un minuto y vuelve a intentarlo.';
+  if(c==='invalid_json')return 'La IA no devolvió un plan que se pueda leer. Pulsa de nuevo.';
+  if(c==='too_large')return 'Hay demasiado texto para planificar de una vez.';
+  if(c==='offline')return 'No hay conexión con el servidor de la IA.';
+  return 'Algo falló al hablar con la IA ('+(c||'?')+'). Vuelve a intentarlo.';
 }
 function parseLoose(t){
   t=String(t||'').trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
@@ -672,7 +661,6 @@ async function askAI(prompt,signal){
   return Array.isArray(out)?out:(out&&Array.isArray(out.planes)?out.planes:[out]);
 }
 
-/* Reparte los pasos (ya ordenados) por los días disponibles. */
 function schedule(steps,t0,last,type,booked){
   var span=diffDays(t0,last)+1;if(span<1){span=1;last=t0;}
   var end=last;
@@ -717,30 +705,14 @@ function buildPrompt(t0,targets,booked){
     if(i.userHours)o.estimacion_de_la_persona_horas=i.userHours;
     return o;
   });
-  return 'Eres un coordinador académico con mucha experiencia ayudando a estudiantes a planificar exámenes, trabajos y proyectos. Hoy es '+t0+' ('+DOWFULL[parseD(t0).getDay()]+').\n\n'
-  +'Tu trabajo es decidir QUÉ hay que hacer y CUÁNTO TIEMPO lleva cada paso. La aplicación decidirá en qué día cae cada paso, así que NO escribas fechas.\n\n'
-  +'Elementos a planificar (JSON):\n'+JSON.stringify(payload)+'\n\n'
-  +'Para cada elemento sigue este orden de trabajo:\n'
-  +'1. "analisis": razona en 2 a 4 frases qué implica de verdad ese elemento, qué es lo más difícil y cuánto suele necesitar una persona con ese punto de partida y dificultad. Usa los detalles que dio la persona.\n'
-  +'2. Calcula los minutos totales que faltan, de forma realista (ni inflados ni optimistas) y réstale lo ya hecho. Referencias orientativas: una tarea corta suele ser de 20 a 60 minutos; un trabajo escrito de una o dos páginas, de 1,5 a 3 horas; un examen suele pedir entre 1 y 2,5 horas de estudio por tema según dificultad y punto de partida; un proyecto depende de su alcance. Si la persona dio su propia estimación, úsala como base y, si te parece claramente irreal, ajústala y explícalo en "resumen".\n'
-  +'3. Compara con "minutos_libres_en_ese_periodo". Si no cabe, no recortes en silencio: da el plan más importante primero y explícalo en "aviso". Si sobra mucho tiempo, no lo rellenes sin motivo.\n'
-  +'4. Pasos, en orden cronológico. Cada paso tiene: "titulo" corto y accionable (máximo 60 caracteres), "detalle" con una frase concreta de qué hacer (usa los temas, páginas o partes reales; nada de frases genéricas como "repasar el tema"), "tipo" y "minutos" (entre 20 y 120, múltiplos de 5).\n'
-  +'   Tipos válidos: aprender, practicar, simulacro, repasar, repaso_final, preparar, hacer, revisar.\n'
-  +'   - Examen: empieza por lo que más cuesta, alterna aprender y practicar, separa los temas en pasos distintos cuando se conozcan, incluye un "simulacro" si la dificultad es media o alta y hay varios días, y termina con un "repaso_final" ligero de 30 a 45 minutos.\n'
-  +'   - Proyecto: fases claras (planteamiento, materiales o investigación, desarrollo en bloques, revisión) y como máximo 8 pasos.\n'
-  +'   - Tarea: pocos pasos (de 1 a 4); si es corta, uno solo.\n'
-  +'   - No repitas pasos que ya están hechos: planifica solo lo que falta.\n'
-  +'   - Cantidad de pasos proporcional al tiempo total: más o menos uno por cada 45 a 90 minutos, entre 1 y 12.\n'
-  +'5. "resumen": 1 o 2 frases con el tiempo total estimado y el porqué. "aviso": solo si hay un problema real (poco tiempo, estimación irreal); si no, cadena vacía.\n\n'
-  +'Escribe en español, claro y directo. Responde solo con un array JSON, un objeto por elemento:\n'
-  +'[{"id":"<id recibido>","analisis":"...","resumen":"...","aviso":"","pasos":[{"titulo":"...","detalle":"...","tipo":"aprender","minutos":60}]}]';
+  return 'Eres un coordinador académico. Hoy es '+t0+'. Decide qué hacer y cuánto tiempo lleva cada paso sin escribir fechas.\nElementos:\n'+JSON.stringify(payload)+'\nResponde solo con JSON:\n[{"id":"","analisis":"...","resumen":"...","aviso":"","pasos":[{"titulo":"...","detalle":"...","tipo":"aprender","minutos":60}]}]';
 }
 
 async function planItems(targets){
   if(S.ai.busy)return;
   var t0=todayStr();
   targets=targets.filter(function(i){return !i.done&&i.due>=t0;});
-  if(!targets.length){S.ai={busy:false,text:'',ctl:null,error:'',info:['No hay nada que planificar: lo apuntado ya está hecho o su fecha ha pasado.']};renderAll();return;}
+  if(!targets.length){S.ai={busy:false,text:'',ctl:null,error:'',info:['No hay nada que planificar.']};renderAll();return;}
   var capped=targets.length>12;targets=targets.slice(0,12);
   var ids={};targets.forEach(function(i){ids[i.id]=1;});
   var booked={};
@@ -750,59 +722,31 @@ async function planItems(targets){
   });
   var prompt=buildPrompt(t0,targets,booked);
   var ctl=new AbortController();
-  S.ai={busy:true,text:'Analizando '+(targets.length===1?'«'+targets[0].title+'»':targets.length+' elementos')+'…',ctl:ctl,error:'',info:[]};renderAll();
+  S.ai={busy:true,text:'Analizando…',ctl:ctl,error:'',info:[]};renderAll();
   try{
-    var arr=null,tries=0;
-    while(tries<2){
-      tries++;
-      try{
-        arr=await askAI(prompt,ctl.signal);
-        var hit=arr.filter(function(x){return x&&ids[String(x.id)]&&Array.isArray(x.pasos)&&x.pasos.length;});
-        if(hit.length)break;
-        arr=null;
-      }catch(e){if(e&&e.code==='invalid_json'&&tries<2){arr=null;continue;}throw e;}
-    }
-    if(!arr)throw {code:'invalid_json'};
-    S.ai.text='Colocando los pasos en tu calendario…';renderStatus();
+    var arr=await askAI(prompt,ctl.signal);
     var okN=0,warns=[];
     for(var n=0;n<targets.length;n++){
-      var t=targets[n];
-      var r=arr.find(function(x){return x&&String(x.id)===t.id;});
-      if(!r||!Array.isArray(r.pasos)){warns.push('No pude planificar «'+t.title+'».');continue;}
+      var t=targets[n],r=arr.find(function(x){return x&&String(x.id)===t.id;});
+      if(!r||!Array.isArray(r.pasos))continue;
       var raw=[];
       r.pasos.slice(0,14).forEach(function(p){
         if(!p)return;
-        var m=Math.round(Number(p.minutos)/5)*5;if(!isFinite(m)||m<=0)return;
-        m=Math.min(180,Math.max(15,m));
-        var kind=KINDS[p.tipo]?p.tipo:'hacer';
-        raw.push({id:newId(),title:String(p.titulo||'').trim().slice(0,80)||'Paso',detail:String(p.detalle||'').trim().slice(0,220),kind:kind,minutes:m,date:t0,done:false});
+        var m=Math.min(180,Math.max(15,Math.round(Number(p.minutos)/5)*5));
+        if(!isFinite(m)||m<=0)return;
+        raw.push({id:newId(),title:String(p.titulo||'Paso').trim().slice(0,80),detail:String(p.detalle||'').trim().slice(0,220),kind:KINDS[p.tipo]?p.tipo:'hacer',minutes:m,date:t0,done:false});
       });
-      if(!raw.length){warns.push('La IA no dio pasos válidos para «'+t.title+'».');continue;}
-      var sch=schedule(raw,t0,lastDay(t),t.type,booked);
-      booked=sch.used;
+      if(!raw.length)continue;
+      var sch=schedule(raw,t0,lastDay(t),t.type,booked);booked=sch.used;
       var base=clone(S.items.find(function(x){return x.id===t.id;})||t);
-      var kept=(base.steps||[]).filter(function(s){return s.done;});
-      var all=kept.concat(sch.steps).sort(byDate);
-      base.planned=true;base.stale=false;base.steps=all;
-      base.estMinutes=all.reduce(function(a,s){return a+s.minutes;},0);
-      base.summary=String(r.resumen||'').slice(0,320);
-      var aviso=String(r.aviso||'').slice(0,320);
-      var newMin=sch.steps.reduce(function(a,s){return a+s.minutes;},0);
-      if(sch.over){var extra='No cabe todo en tu tiempo libre hasta la fecha límite; algún día queda cargado. Ajusta tus horas disponibles o la fecha.';aviso=aviso?aviso+' '+extra:extra;}
-      if(t.userHours&&newMin>t.userHours*60*1.5){var ex2='Tu estimación era de '+t.userHours+' h y el plan suma '+fmtMin(newMin)+'.';aviso=aviso?aviso+' '+ex2:ex2;}
-      base.warn=aviso.trim();
-      base.plannedAt=new Date().toISOString();
+      var kept=(base.steps||[]).filter(function(s){return s.done;}),all=kept.concat(sch.steps).sort(byDate);
+      base.planned=true;base.stale=false;base.steps=all;base.estMinutes=all.reduce(function(a,s){return a+s.minutes;},0);
+      base.summary=String(r.resumen||'').slice(0,320);base.warn=String(r.aviso||'').slice(0,320);base.plannedAt=new Date().toISOString();
       if(targets.length===1)S.expanded[base.id]=true;
       await putItem(base);okN++;
-      if(base.warn)warns.push('«'+t.title+'»: '+base.warn);
     }
-    var info=[];
-    if(okN)info.push('Plan listo para '+okN+(okN===1?' elemento.':' elementos.')+(capped?' Planifiqué los 12 con fecha más cercana.':''));
-    S.ai={busy:false,text:'',ctl:null,error:okN?'':'No se pudo crear ningún plan. Pulsa de nuevo o añade más detalles.',info:info.concat(warns)};
-  }catch(e){
-    var cancelled=e&&e.code==='cancelled';
-    S.ai={busy:false,text:'',ctl:null,error:cancelled?'':aiErr(e),info:cancelled?['Planificación detenida.']:[]};
-  }
+    S.ai={busy:false,text:'',ctl:null,error:okN?'':'No se pudo crear el plan.',info:okN?['Plan listo.']:[]};
+  }catch(e){S.ai={busy:false,text:'',ctl:null,error:e&&e.code==='cancelled'?'':aiErr(e),info:[]};}
   renderAll();
 }
 
@@ -810,9 +754,9 @@ async function planItems(targets){
 function seedExamples(){
   var t=new Date();function d(n){return ymd(new Date(t.getFullYear(),t.getMonth(),t.getDate()+n));}
   function mk(id,type,title,due,level,subject,known,notes){return {id:id,type:type,title:title,due:due,level:level,subject:subject,known:known,userHours:0,notes:notes,done:false,planned:false,stale:false,estMinutes:0,summary:'',warn:'',example:true,created:new Date().toISOString(),steps:[]};}
-  return [mk('ej-examen','examen','Examen de Matemáticas (ejemplo)',d(10),3,'Matemáticas',2,'Temas 4 a 7: derivadas e integrales. Examen de problemas.'),
-          mk('ej-tarea','tarea','Entregar ficha de Lengua (ejemplo)',d(3),1,'Lengua',2,'Comentario de texto de una página.'),
-          mk('ej-proyecto','proyecto','Trabajo de Historia (ejemplo)',d(21),2,'Historia',1,'Presentación de 10 diapositivas sobre la Revolución Industrial.')];
+  return [mk('ej-examen','examen','Examen de Matemáticas (ejemplo)',d(10),3,'Matemáticas',2,'Temas 4 a 7: derivadas e integrales.'),
+          mk('ej-tarea','tarea','Entregar ficha de Lengua (ejemplo)',d(3),1,'Lengua',2,'Comentario de texto.'),
+          mk('ej-proyecto','proyecto','Trabajo de Historia (ejemplo)',d(21),2,'Historia',1,'Presentación de 10 diapositivas.')];
 }
 function boot(){
   var t=new Date();
@@ -832,12 +776,48 @@ function boot(){
 boot();
 })();
 </script>
+
 <!-- MODO SECRETO -->
-<div id="modo-secreto" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 99999;">
-    <!-- Botón discreto en una esquina para volver al calendario -->
-    <button onclick="cerrarSecreto()" style="position: absolute; top: 10px; right: 10px; z-index: 100000; opacity: 0.3; background: red; color: white; border: none; padding: 5px 10px; border-radius: 5px;">X</button>
-    
-    <!-- Aquí carga la otra app -->
-    <iframe id="iframe-secreto" src="" style="width: 100%; height: 100%; border: none;"></iframe>
+<div id="modo-secreto" style="display:none; position:fixed; inset:0; width:100vw; height:100vh; background:#0F1115; z-index:999999;">
+  <button id="btn-cerrar-secreto" style="position:fixed; top:12px; right:12px; z-index:1000000; opacity:0.4; background:#222; color:#fff; border:1px solid #555; padding:6px 12px; border-radius:6px; font-size:12px;">Cerrar</button>
+  <iframe id="iframe-secreto" src="" style="width:100%; height:100%; border:none;"></iframe>
 </div>
+
+<script>
+(function() {
+  const URL_SECRETA = "https://chatgpt.com"; // <--- CAMBIA ESTO POR TU ENLACE
+  let toques = 0, timer = null;
+
+  const titulo = document.querySelector('h1');
+  if (titulo) {
+    titulo.style.userSelect = 'none';
+    titulo.style.cursor = 'pointer';
+    titulo.addEventListener('click', function() {
+      toques++;
+      clearTimeout(timer);
+      if (toques >= 5) {
+        toques = 0;
+        const box = document.getElementById('modo-secreto');
+        const frame = document.getElementById('iframe-secreto');
+        if (!frame.getAttribute('src')) frame.setAttribute('src', URL_SECRETA);
+        box.style.display = 'block';
+        document.body.style.overflow = 'hidden';
+      }
+      timer = setTimeout(function() { toques = 0; }, 2000);
+    });
+  }
+
+  document.getElementById('btn-cerrar-secreto').addEventListener('click', function() {
+    document.getElementById('modo-secreto').style.display = 'none';
+    document.body.style.overflow = '';
+  });
+
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden) {
+      document.getElementById('modo-secreto').style.display = 'none';
+      document.body.style.overflow = '';
+    }
+  });
+})();
+</script>
 </body></html>
